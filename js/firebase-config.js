@@ -1,14 +1,10 @@
-// ─────────────────────────────────────────────────────────────
-// Firebase 설정값
-// 설치 안내서(README.md) 3단계에서 복사한 값을 아래에 붙여 넣으세요.
-// apiKey가 비어 있으면 자동으로 '데모 모드'(가상 학생 10명)로 실행됩니다.
-// ※ 이 값들은 공개되어도 괜찮은 '연결 주소'입니다. 데이터 보호는 로그인과 보안 규칙이 담당합니다.
-//   학생 명단이나 비밀번호는 절대 이 파일에 적지 마세요.
-// ─────────────────────────────────────────────────────────────
-export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  databaseURL: '',
-  projectId: '',
-  appId: '',
+const firebaseConfig = {
+  apiKey: "AIzaSyDSagVvN642FOw-eG_amEW9akj5fegKHsA",
+  authDomain: "lunch-time-68c45.firebaseapp.com",
+  databaseURL: "https://lunch-time-68c45-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "lunch-time-68c45",
+  storageBucket: "lunch-time-68c45.firebasestorage.app",
+  messagingSenderId: "787679187601",
+  appId: "1:787679187601:web:f8c0b0d6fdfdfddd7d6530"
 };
+export { firebaseConfig };
