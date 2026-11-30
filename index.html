@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>울림터 15분 운동 챌린지</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%83%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="brand">🏃 울림터 15분 운동 챌린지</div>
+    <nav class="tabs" id="tabs" role="tablist">
+      <button data-tab="register" role="tab">학생 등록</button>
+      <button data-tab="board" role="tab">실시간 운동현황</button>
+      <button data-tab="teacher" role="tab">교사 관리</button>
+      <button data-tab="history" role="tab">누적 운동기록</button>
+    </nav>
+    <div class="status">
+      <span id="modeBadge" class="badge hidden">데모 모드</span>
+      <span id="connBadge" class="badge conn">연결 확인 중…</span>
+      <span id="whoami" class="who"></span>
+      <button id="logoutBtn" class="btn-ghost small hidden">로그아웃</button>
+    </div>
+  </header>
+
+  <!-- 공통: 권한이 없을 때 보여 주는 로그인 화면 -->
+  <template id="loginTpl">
+    <div class="login-card">
+      <h2 class="login-title"></h2>
+      <p class="login-desc"></p>
+      <form class="login-form">
+        <label>이메일(계정)<input type="email" name="email" autocomplete="username" required></label>
+        <label>비밀번호<input type="password" name="pw" autocomplete="current-password" required></label>
+        <button type="submit" class="btn-primary">로그인</button>
+        <p class="login-err" role="alert"></p>
+      </form>
+    </div>
+  </template>
+
+  <main>
+    <!-- 1. 학생 등록 -->
+    <section id="tab-register" class="tab-panel register" hidden>
+      <div class="reg-wrap" id="regWrap"></div>
+    </section>
+
+    <!-- 2. 실시간 운동현황 (전광판) -->
+    <section id="tab-board" class="tab-panel board" hidden>
+      <div class="board-head">
+        <div class="board-title">
+          <h1>울림터 15분 운동 챌린지</h1>
+          <div class="board-clock" id="boardClock">-</div>
+        </div>
+        <div class="board-stats">
+          <div class="stat"><span>오늘 참여</span><b id="stJoin">0</b></div>
+          <div class="stat goal"><span>15분 달성</span><b id="stGoal">0</b></div>
+          <div class="stat run"><span>현재 도전 중</span><b id="stRun">0</b></div>
+        </div>
+        <button id="fsBtn" class="fs-btn" title="전체화면">⛶ 전체화면</button>
+      </div>
+      <div class="board-list" id="boardList"></div>
+      <div class="board-empty hidden" id="boardEmpty">아직 운동을 시작한 학생이 없어요. 입구 태블릿에서 등록해 주세요!</div>
+      <div class="toast-celebrate hidden" id="celebrate"></div>
+    </section>
+
+    <!-- 3. 교사 관리 -->
+    <section id="tab-teacher" class="tab-panel admin" hidden>
+      <div class="admin-sub">
+        <button data-sub="today" class="on">오늘 운동 관리</button>
+        <button data-sub="roster">학생 명렬표</button>
+      </div>
+      <div id="sub-today">
+        <div class="toolbar">
+          <strong id="tDate"></strong>
+          <span id="tSummary" class="muted"></span>
+          <span class="spacer"></span>
+          <span id="demoTools" class="hidden">
+            <button class="btn-ghost" id="demoPlus">데모: 운동시간 +1분</button>
+            <button class="btn-ghost" id="demoOffline">데모: 연결 끊기</button>
+            <button class="btn-ghost" id="demoReset">데모 초기화</button>
+          </span>
+          <button class="btn-danger" id="endAllBtn">전체 운동 일괄 종료</button>
+        </div>
+        <div class="table-wrap">
+          <table class="grid" id="todayTable">
+            <thead><tr>
+              <th>학년</th><th>이름</th><th>시작 시각</th><th>종료 시각</th><th>운동시간</th>
+              <th>상태</th><th>15분 달성</th><th>하루완료 스탬프</th><th>관리</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="empty-msg hidden" id="todayEmpty">오늘 등록된 학생이 없습니다.</p>
+        </div>
+      </div>
+      <div id="sub-roster" hidden>
+        <div class="roster-grid">
+          <div class="panel">
+            <h3>명렬표 올리기</h3>
+            <p class="muted">엑셀에서 <b>학년 · 반 · 번호 · 이름</b> 4개 열을 복사해 붙여 넣거나, CSV 파일을 선택하세요. 첫 줄 머리글은 있어도 됩니다.</p>
+            <textarea id="rosterText" rows="8" placeholder="3	1	1	홍길동&#10;3	1	2	김철수"></textarea>
+            <div class="row">
+              <label class="btn-ghost file-btn">CSV 파일 선택<input type="file" id="rosterFile" accept=".csv,.txt,text/csv" hidden></label>
+              <label class="inline"><input type="radio" name="rmode" value="merge" checked> 기존 명단에 추가·갱신</label>
+              <label class="inline"><input type="radio" name="rmode" value="replace"> 전체 교체</label>
+              <button class="btn-primary" id="rosterParse">미리보기</button>
+            </div>
+            <div id="rosterPreview" class="preview"></div>
+          </div>
+          <div class="panel">
+            <h3>학생 한 명 추가</h3>
+            <form id="addStudent" class="row">
+              <select name="grade" required><option value="">학년</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+              <input name="cls" type="number" min="1" max="20" placeholder="반" required>
+              <input name="num" type="number" min="1" max="60" placeholder="번호" required>
+              <input name="name" placeholder="이름" required>
+              <button class="btn-primary">추가</button>
+            </form>
+            <p class="muted small">동명이인은 학생 화면에 ①, ② 같은 구분표시가 자동으로 붙습니다. '구분표시' 칸에 원하는 표시(예: 🐯, 큰)를 직접 정할 수도 있습니다. 반·번호는 학생 화면에 나오지 않으니, 해당 학생에게 자기 표시를 알려 주세요.</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <select id="rosterGrade"><option value="">전체 학년</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+          <input id="rosterSearch" placeholder="이름 검색">
+          <span id="rosterCount" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="grid" id="rosterTable">
+            <thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>구분표시</th><th>학생 화면 표시</th><th>관리</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 누적 운동기록 -->
+    <section id="tab-history" class="tab-panel admin" hidden>
+      <div class="toolbar wrap">
+        <label>시작일 <input type="date" id="hFrom"></label>
+        <label>종료일 <input type="date" id="hTo"></label>
+        <label>학년 <select id="hGrade"><option value="">전체</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>이름 <input id="hName" placeholder="이름 검색"></label>
+        <button class="btn-primary" id="hLoad">조회</button>
+        <span class="spacer"></span>
+        <div class="seg"><button data-hv="student" class="on">학생별 누적</button><button data-hv="date">날짜별 참여 명단</button></div>
+        <button class="btn-ghost" id="hCsv">CSV 다운로드</button>
+      </div>
+      <div id="hSummary" class="muted"></div>
+      <div class="table-wrap" id="hResult"></div>
+    </section>
+  </main>
+
+  <!-- 교사: 기록 수정 창 -->
+  <dialog id="editDlg">
+    <form method="dialog" id="editForm">
+      <h3>운동 기록 수정</h3>
+      <label>학생 <select name="sid" id="editSid"></select></label>
+      <label>운동 시작 시각 <input type="time" name="start" step="60"></label>
+      <label>운동시간 <span class="row"><input type="number" name="min" min="0" max="300" style="width:5em"> 분 <input type="number" name="sec" min="0" max="59" style="width:4em"> 초</span></label>
+      <p class="muted small">운동 중인 학생은 지금부터 입력한 시간에 이어서 계속 측정됩니다.</p>
+      <div class="row end">
+        <button value="cancel" class="btn-ghost">취소</button>
+        <button value="ok" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 확인·알림 창 -->
+  <dialog id="confirmDlg">
+    <p id="confirmMsg" class="confirm-msg"></p>
+    <div class="row end">
+      <button id="confirmCancel" class="btn-ghost">취소</button>
+      <button id="confirmOk" class="btn-primary">확인</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

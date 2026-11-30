@@ -1,0 +1,64 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "roles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": false
+      }
+    },
+
+    "roster": {
+      ".read": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
+      ".write": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
+      "$sid": {
+        ".validate": "newData.hasChildren(['grade', 'cls', 'num', 'name'])",
+        "grade": { ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 6" },
+        "cls":   { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30" },
+        "num":   { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
+        "name":  { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+        "tag":   { ".validate": "newData.isString() && newData.val().length <= 6" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "kioskRoster": {
+      ".read": "auth != null && (root.child('roles/' + auth.uid).val() == 'teacher' || root.child('roles/' + auth.uid).val() == 'kiosk')",
+      ".write": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
+      "$sid": {
+        ".validate": "newData.hasChildren(['g', 'n'])",
+        "g": { ".validate": "newData.isNumber()" },
+        "n": { ".validate": "newData.isString() && newData.val().length <= 30" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "days": {
+      ".read": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
+      "$date": {
+        ".validate": "$date.matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)",
+        "sessions": {
+          ".read": "auth != null && (root.child('roles/' + auth.uid).val() == 'teacher' || root.child('roles/' + auth.uid).val() == 'board')",
+          ".write": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
+          "$sid": {
+            ".read": "auth != null && root.child('roles/' + auth.uid).val() == 'kiosk'",
+            ".write": "auth != null && root.child('roles/' + auth.uid).val() == 'kiosk' && !data.exists() && newData.exists() && root.child('kioskRoster/' + $sid).exists() && newData.child('grade').val() == root.child('kioskRoster/' + $sid + '/g').val() && newData.child('name').val() == root.child('kioskRoster/' + $sid + '/n').val() && newData.child('status').val() == 'running' && newData.child('startAt').val() == now && newData.child('runStartedAt').val() == now && newData.child('accumulatedMs').val() == 0 && newData.child('stamp').val() == false",
+            ".validate": "newData.hasChildren(['name', 'grade', 'status', 'startAt', 'accumulatedMs'])",
+            "name":          { ".validate": "newData.isString() && newData.val().length <= 30" },
+            "grade":         { ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 6" },
+            "status":        { ".validate": "newData.val() == 'running' || newData.val() == 'paused' || newData.val() == 'ended'" },
+            "startAt":       { ".validate": "newData.isNumber()" },
+            "runStartedAt":  { ".validate": "newData.isNumber()" },
+            "endAt":         { ".validate": "newData.isNumber()" },
+            "accumulatedMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "stamp":         { ".validate": "newData.isBoolean() && (newData.val() == false || data.val() == true || newData.parent().child('accumulatedMs').val() >= 900000 || (newData.parent().child('status').val() == 'running' && newData.parent().child('accumulatedMs').val() + now - newData.parent().child('runStartedAt').val() >= 900000))" },
+            "stampAt":       { ".validate": "newData.isNumber()" },
+            "$other":        { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
