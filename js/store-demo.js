@@ -2,21 +2,21 @@
 // 이 브라우저 안에서만 저장되며, 같은 브라우저의 다른 탭과는 실시간으로 연동된다.
 import { seoulDate, addDays, buildLabels, GOAL_MS } from './util.js';
 
-const KEY = 'ulimteo-demo-v1';
+const KEY = 'ulimteo-demo-v2';
 export const NOW = '__SERVER_NOW__';
 
 const DEMO_STUDENTS = [
-  [3, 1, 4, '김가온'], [3, 2, 7, '박하늘'],
-  [4, 1, 2, '이서윤'], [4, 1, 15, '최지우'], [4, 2, 9, '정도윤'],
-  [5, 1, 3, '김민준'], [5, 2, 3, '김민준'], [5, 1, 11, '이유나'],
-  [6, 1, 6, '박서현'], [6, 2, 12, '한예린'],
+  [3, '김가온'], [3, '박하늘'],
+  [4, '이서윤'], [4, '최지우'], [4, '정도윤'],
+  [5, '김민준'], [5, '김민준'], [5, '이유나'],
+  [6, '박서현'], [6, '한예린'],
 ];
 
 function seed() {
   const now = Date.now();
   const today = seoulDate(now);
   const roster = {};
-  DEMO_STUDENTS.forEach(([grade, cls, num, name], i) => { roster[`demo${String(i + 1).padStart(2, '0')}`] = { grade, cls, num, name, tag: '' }; });
+  DEMO_STUDENTS.forEach(([grade, name], i) => { roster[`demo${String(i + 1).padStart(2, '0')}`] = { grade, name, tag: '' }; });
   const labels = buildLabels(roster);
   const ids = Object.keys(roster);
   const mk = (id, minAgo, extra = {}) => ({

@@ -63,7 +63,7 @@ const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', 
 /**
  * 명렬표 → 학생 화면용 표시 이름 계산
  * 같은 학년에 같은 이름이 있으면 교사가 정한 '구분표시'(tag)를 붙이고,
- * 구분표시가 비어 있으면 반·번호 순으로 ①②… 를 자동으로 붙인다. (반·번호는 학생 화면에 노출하지 않음)
+ * 구분표시가 비어 있으면 명렬표에 등록된 순서대로 ①②… 를 자동으로 붙인다. (반·번호는 수집하지 않음)
  */
 export function buildLabels(roster) {
   const groups = {};
@@ -73,7 +73,7 @@ export function buildLabels(roster) {
   }
   const out = {};
   for (const list of Object.values(groups)) {
-    list.sort((a, b) => (a[1].cls - b[1].cls) || (a[1].num - b[1].num));
+    list.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); // 고유번호는 등록 순서대로 커짐
     list.forEach(([id, s], i) => {
       const dup = list.length > 1;
       const tag = (s.tag || '').trim();
@@ -97,7 +97,8 @@ export function csvDownload(filename, rows) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
-/** 명렬표 텍스트(CSV 또는 엑셀에서 복사한 탭 구분) 파싱 → [{grade, cls, num, name}] */
+/** 명렬표 텍스트(CSV 또는 엑셀에서 복사한 탭 구분) 파싱 → [{grade, name}]
+ *  기본 형식: 학년, 이름 (2칸). 칸이 더 있으면 첫 칸을 학년, 마지막 칸을 이름으로 읽고 나머지(반·번호 등)는 버린다. */
 export function parseRosterText(text) {
   const rows = [];
   const errors = [];
@@ -105,11 +106,12 @@ export function parseRosterText(text) {
   for (const [i, line] of lines.entries()) {
     const cells = splitCsvLine(line, line.includes('\t') ? '\t' : ',').map((c) => c.trim());
     if (i === 0 && cells.some((c) => /학년|이름|성명/.test(c))) continue; // 머리글 행
-    if (cells.length < 4) { errors.push(`${i + 1}번째 줄: 칸이 4개(학년, 반, 번호, 이름)가 아닙니다 → ${line}`); continue; }
-    const [g, c, n, name] = cells;
-    const grade = parseInt(g, 10), cls = parseInt(c, 10), num = parseInt(n, 10);
-    if (!GRADES.includes(grade) || !cls || !num || !name) { errors.push(`${i + 1}번째 줄: 값을 확인해 주세요 → ${line}`); continue; }
-    rows.push({ grade, cls, num, name: name.replace(/\s+/g, '') });
+    const filled = cells.filter(Boolean);
+    if (filled.length < 2) { errors.push(`${i + 1}번째 줄: 학년과 이름 2칸이 필요합니다 → ${line}`); continue; }
+    const grade = parseInt(filled[0], 10);
+    const name = filled[filled.length - 1].replace(/\s+/g, '');
+    if (!GRADES.includes(grade) || !name || /^\d+$/.test(name)) { errors.push(`${i + 1}번째 줄: 값을 확인해 주세요 (학년은 3~6) → ${line}`); continue; }
+    rows.push({ grade, name });
   }
   return { rows, errors };
 }

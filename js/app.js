@@ -494,7 +494,7 @@ function openEdit(sid) {
   const labels = buildLabels(roster);
   const opts = Object.entries(roster).sort((a, b) => (a[1].grade - b[1].grade) || koSort(labels[a[0]].label, labels[b[0]].label));
   $('#editSid').innerHTML = (roster[sid] ? '' : `<option value="${esc(sid)}">${esc(s.grade)}학년 ${esc(s.name)} (현재)</option>`)
-    + opts.map(([id, st]) => `<option value="${esc(id)}" ${id === sid ? 'selected' : ''}>${st.grade}학년 ${esc(labels[id].label)} (${st.cls}반 ${st.num}번)</option>`).join('');
+    + opts.map(([id, st]) => `<option value="${esc(id)}" ${id === sid ? 'selected' : ''}>${st.grade}학년 ${esc(labels[id].label)}</option>`).join('');
   const now = store.serverNow();
   const ms = elapsedMs(s, now, today);
   f.start.value = s.startAt ? seoulTime(s.startAt).replace(/\s/g, '') : '';
@@ -516,11 +516,13 @@ function initRoster() {
   $('#rosterParse').addEventListener('click', previewRoster);
   $('#rosterGrade').addEventListener('change', renderRoster);
   $('#rosterSearch').addEventListener('input', renderRoster);
-  $('#addStudent').addEventListener('submit', (e) => {
+  $('#addStudent').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
-    const st = { grade: +f.grade.value, cls: +f.cls.value, num: +f.num.value, name: f.name.value.replace(/\s+/g, ''), tag: '' };
-    if (Object.values(roster).some((x) => x.grade === st.grade && x.cls === st.cls && x.num === st.num)) return uiAlert('같은 학년·반·번호의 학생이 이미 있습니다.');
+    const st = { grade: +f.grade.value, name: f.name.value.replace(/\s+/g, ''), tag: '' };
+    if (!st.name) return;
+    if (Object.values(roster).some((x) => x.grade === st.grade && x.name === st.name)
+      && !await uiConfirm(`${st.grade}학년에 '${st.name}' 학생이 이미 있습니다. 동명이인으로 한 명 더 추가할까요?`)) return;
     act(async () => { await store.saveRoster({ ...roster, [store.newStudentId()]: st }); f.reset(); });
   });
   $('#rosterTable tbody').addEventListener('change', (e) => {
@@ -544,17 +546,13 @@ function previewRoster() {
   const box = $('#rosterPreview');
   if (!rows.length && !errors.length) { box.innerHTML = '<p class="muted">붙여 넣은 내용이 없습니다.</p>'; return; }
   const by = GRADES.map((g) => `${g}학년 ${rows.filter((r) => r.grade === g).length}명`).join(' · ');
-  const keyCount = {};
-  rows.forEach((r) => { const k = `${r.grade}-${r.cls}-${r.num}`; keyCount[k] = (keyCount[k] || 0) + 1; });
-  const dupKeys = Object.entries(keyCount).filter(([, c]) => c > 1).map(([k]) => k);
   const nameCount = {};
   rows.forEach((r) => { const k = `${r.grade}학년 ${r.name}`; nameCount[k] = (nameCount[k] || 0) + 1; });
   const sameNames = Object.entries(nameCount).filter(([, c]) => c > 1).map(([k, c]) => `${k}(${c}명)`);
-  pendingRoster = dupKeys.length ? null : rows;
+  pendingRoster = rows;
   box.innerHTML = `
     <p><b>읽은 학생 ${rows.length}명</b> — ${by}</p>
     ${sameNames.length ? `<p>동명이인: ${esc(sameNames.join(', '))} → 학생 화면에 ①② 구분표시가 붙습니다.</p>` : ''}
-    ${dupKeys.length ? `<p class="err">같은 학년·반·번호가 중복됩니다: ${esc(dupKeys.join(', '))} — 고친 뒤 다시 미리보기를 눌러 주세요.</p>` : ''}
     ${errors.length ? `<div class="err">${errors.slice(0, 8).map(esc).join('<br>')}${errors.length > 8 ? `<br>…외 ${errors.length - 8}줄` : ''}</div>` : ''}
     ${pendingRoster && rows.length ? '<button class="btn-primary" id="rosterSave">이 명단 저장하기</button>' : ''}`;
   $('#rosterSave')?.addEventListener('click', saveParsedRoster);
@@ -563,17 +561,19 @@ async function saveParsedRoster() {
   if (!pendingRoster) return;
   const mode = $('input[name="rmode"]:checked').value;
   if (mode === 'replace' && !await uiConfirm('전체 교체하면 새 명단에 없는 학생은 명렬표에서 삭제됩니다. (지난 운동 기록은 보존됩니다) 계속할까요?')) return;
-  const byKey = {};
-  for (const [id, s] of Object.entries(roster)) byKey[`${s.grade}-${s.cls}-${s.num}`] = id;
+  // 같은 학년·이름이면 기존 학생으로 보고 고유번호를 유지 (동명이인은 등록 순서대로 짝지음)
+  const pool = {};
+  for (const [id, s] of Object.entries(roster).sort((a, b) => (a[0] < b[0] ? -1 : 1))) (pool[`${s.grade}|${s.name}`] ||= []).push(id);
   const next = mode === 'replace' ? {} : { ...roster };
+  let added = 0, kept = 0;
   for (const r of pendingRoster) {
-    const k = `${r.grade}-${r.cls}-${r.num}`;
-    const id = byKey[k] || store.newStudentId(); // 같은 학년·반·번호면 같은 학생(고유번호 유지)
-    next[id] = { ...(roster[id] || { tag: '' }), ...r };
+    const id = pool[`${r.grade}|${r.name}`]?.shift();
+    if (id) { kept++; next[id] = { ...roster[id], ...r }; }
+    else { added++; next[store.newStudentId()] = { ...r, tag: '' }; }
   }
   act(async () => {
     await store.saveRoster(next);
-    $('#rosterPreview').innerHTML = `<p class="yes">저장했습니다. 현재 명렬표 ${Object.keys(next).length}명</p>`;
+    $('#rosterPreview').innerHTML = `<p class="yes">저장했습니다. 새로 추가 ${added}명, 기존 학생 ${kept}명 · 현재 명렬표 ${Object.keys(next).length}명</p>`;
     $('#rosterText').value = ''; pendingRoster = null;
   });
 }
@@ -584,16 +584,16 @@ function renderRoster() {
   const labels = buildLabels(roster);
   const list = Object.entries(roster)
     .filter(([, s]) => (!g || s.grade === g) && (!q || s.name.includes(q)))
-    .sort((a, b) => (a[1].grade - b[1].grade) || (a[1].cls - b[1].cls) || (a[1].num - b[1].num));
+    .sort((a, b) => (a[1].grade - b[1].grade) || koSort(labels[a[0]].label, labels[b[0]].label));
   $('#rosterCount').textContent = `${list.length}명 / 전체 ${Object.keys(roster).length}명`;
   $('#rosterTable tbody').innerHTML = list.length ? list.map(([id, s]) => `
     <tr data-id="${esc(id)}" class="${labels[id].dup ? 'dup' : ''}">
-      <td>${s.grade}</td><td>${s.cls}</td><td>${s.num}</td>
+      <td>${s.grade}</td>
       <td><input class="nm-edit" value="${esc(s.name)}"></td>
       <td><input class="tag" value="${esc(s.tag || '')}" placeholder="${labels[id].dup ? '자동' : ''}" maxlength="6"></td>
       <td><b>${esc(labels[id].label)}</b></td>
       <td><button class="btn-ghost small" data-del="${esc(id)}">삭제</button></td>
-    </tr>`).join('') : '<tr><td colspan="7" class="muted">명렬표가 비어 있습니다. 위에서 명단을 올려 주세요.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="5" class="muted">명렬표가 비어 있습니다. 위에서 명단을 올려 주세요.</td></tr>';
 }
 
 // ═════════════ 4. 누적 운동기록 ═════════════

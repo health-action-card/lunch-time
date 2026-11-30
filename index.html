@@ -97,8 +97,8 @@
         <div class="roster-grid">
           <div class="panel">
             <h3>명렬표 올리기</h3>
-            <p class="muted">엑셀에서 <b>학년 · 반 · 번호 · 이름</b> 4개 열을 복사해 붙여 넣거나, CSV 파일을 선택하세요. 첫 줄 머리글은 있어도 됩니다.</p>
-            <textarea id="rosterText" rows="8" placeholder="3	1	1	홍길동&#10;3	1	2	김철수"></textarea>
+            <p class="muted">엑셀에서 <b>학년 · 이름</b> 2개 열을 복사해 붙여 넣거나, CSV 파일을 선택하세요. 첫 줄 머리글은 있어도 됩니다. 반·번호는 받지 않습니다(다른 칸이 섞여 있으면 첫 칸=학년, 마지막 칸=이름으로 읽습니다).</p>
+            <textarea id="rosterText" rows="8" placeholder="3	홍길동&#10;3	김철수&#10;4	이영희"></textarea>
             <div class="row">
               <label class="btn-ghost file-btn">CSV 파일 선택<input type="file" id="rosterFile" accept=".csv,.txt,text/csv" hidden></label>
               <label class="inline"><input type="radio" name="rmode" value="merge" checked> 기존 명단에 추가·갱신</label>
@@ -111,12 +111,10 @@
             <h3>학생 한 명 추가</h3>
             <form id="addStudent" class="row">
               <select name="grade" required><option value="">학년</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
-              <input name="cls" type="number" min="1" max="20" placeholder="반" required>
-              <input name="num" type="number" min="1" max="60" placeholder="번호" required>
               <input name="name" placeholder="이름" required>
               <button class="btn-primary">추가</button>
             </form>
-            <p class="muted small">동명이인은 학생 화면에 ①, ② 같은 구분표시가 자동으로 붙습니다. '구분표시' 칸에 원하는 표시(예: 🐯, 큰)를 직접 정할 수도 있습니다. 반·번호는 학생 화면에 나오지 않으니, 해당 학생에게 자기 표시를 알려 주세요.</p>
+            <p class="muted small">동명이인은 학생 화면에 ①, ② 같은 구분표시가 자동으로 붙습니다. '구분표시' 칸에 원하는 표시(예: 🐯, 큰, A)를 직접 정할 수도 있습니다. 해당 학생들에게 자기 표시를 미리 알려 주세요.</p>
           </div>
         </div>
         <div class="toolbar">
@@ -126,7 +124,7 @@
         </div>
         <div class="table-wrap">
           <table class="grid" id="rosterTable">
-            <thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>구분표시</th><th>학생 화면 표시</th><th>관리</th></tr></thead>
+            <thead><tr><th>학년</th><th>이름</th><th>구분표시</th><th>학생 화면 표시</th><th>관리</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>

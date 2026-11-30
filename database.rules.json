@@ -14,10 +14,8 @@
       ".read": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
       ".write": "auth != null && root.child('roles/' + auth.uid).val() == 'teacher'",
       "$sid": {
-        ".validate": "newData.hasChildren(['grade', 'cls', 'num', 'name'])",
+        ".validate": "newData.hasChildren(['grade', 'name'])",
         "grade": { ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 6" },
-        "cls":   { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30" },
-        "num":   { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
         "name":  { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
         "tag":   { ".validate": "newData.isString() && newData.val().length <= 6" },
         "$other": { ".validate": false }
